@@ -89,6 +89,8 @@ private:
 	unsigned long lastRssiSample = 0;
 
 	uint8_t lastFailStatus = 0;
+	uint8_t m_SavedCredRetries = 0;
+	static constexpr uint8_t MaxSavedCredRetries = 3;
 
 	SlimeVR::Logging::Logger wifiHandlerLogger{"WiFiHandler"};
 };

@@ -295,6 +295,20 @@ bool WiFiNetwork::trySavedCredentials() {
 	if (wifiState == WiFiReconnectionStatus::SavedAttempt) {
 		showConnectionAttemptFailed("saved");
 
+		// Boot scenario: retry multiple times before giving up.
+		// Must be checked before the status check below, because
+		// "SSID not found" (WL_NO_SSID_AVAIL) bypasses all retry logic.
+		if (!hadWifi && m_SavedCredRetries < MaxSavedCredRetries) {
+			m_SavedCredRetries++;
+			retriedOnG = false;
+			wifiHandlerLogger.debug(
+				"Retrying saved credentials (cycle %d/%d)...",
+				m_SavedCredRetries + 1,
+				MaxSavedCredRetries + 1
+			);
+			return tryConnecting();
+		}
+
 		if (WiFi.status() != WL_DISCONNECTED) {
 			return false;
 		}
@@ -308,6 +322,7 @@ bool WiFiNetwork::trySavedCredentials() {
 		return tryConnecting(true);
 	}
 
+	m_SavedCredRetries = 0;
 	retriedOnG = false;
 
 	wifiState = WiFiReconnectionStatus::SavedAttempt;
