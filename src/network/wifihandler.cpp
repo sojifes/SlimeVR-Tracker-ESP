@@ -208,10 +208,12 @@ void WiFiNetwork::upkeep() {
 			}
 			WiFi.setPhyMode(WIFI_PHY_MODE_11N);
 #endif
-			// Start smart config
-			if (!hadWifi && !WiFi.smartConfigDone()
-				&& millis() - wifiConnectionTimeout
-					   >= static_cast<uint32_t>(WiFiTimeoutSeconds * 1000)) {
+			if (millis() - wifiConnectionTimeout
+					< static_cast<uint32_t>(WiFiTimeoutSeconds * 1000)) {
+				return;
+			}
+			// Start smart config (first-time setup only)
+			if (!hadWifi && !WiFi.smartConfigDone()) {
 				if (WiFi.status() != WL_IDLE_STATUS) {
 					wifiHandlerLogger.error(
 						"Can't connect from any credentials, error: %d, reason: %s.",
@@ -221,6 +223,13 @@ void WiFiNetwork::upkeep() {
 					wifiConnectionTimeout = millis();
 				}
 				wifiProvisioning.startProvisioning();
+			} else if (hadWifi) {
+				// Previously had WiFi, retry saved credentials
+				wifiHandlerLogger.info(
+					"Retrying saved credentials after failure..."
+				);
+				retriedOnG = false;
+				trySavedCredentials();
 			}
 			return;
 	}
@@ -376,7 +385,16 @@ bool WiFiNetwork::tryConnecting(bool phyModeG, const char* SSID, const char* pas
 
 	setStaticIPIfDefined();
 	if (SSID == nullptr) {
+#if ESP8266
+		struct station_config config;
+		wifi_station_get_config_default(&config);
+		WiFi.begin(
+			reinterpret_cast<char*>(config.ssid),
+			reinterpret_cast<char*>(config.password)
+		);
+#else
 		WiFi.begin();
+#endif
 	} else {
 		WiFi.begin(SSID, pass);
 	}
