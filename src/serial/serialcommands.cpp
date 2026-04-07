@@ -337,10 +337,6 @@ void cmdGet(CmdParser* parser) {
 	if (parser->equalCmdParam(1, "WIFISCAN")) {
 		logger.info("[WSCAN] Scanning for WiFi networks...");
 
-		// Scan would fail if connecting, stop connecting before scan
-		if (WiFi.status() != WL_CONNECTED) {
-			WiFi.disconnect();
-		}
 		if (wifiProvisioning.isProvisioning()) {
 			wifiProvisioning.stopProvisioning();
 		}
@@ -365,10 +361,6 @@ void cmdGet(CmdParser* parser) {
 			logger.info("[WSCAN] Scan failed!");
 		}
 
-		// Restore conencting state
-		if (WiFi.status() != WL_CONNECTED) {
-			WiFi.begin();
-		}
 	}
 }
 
