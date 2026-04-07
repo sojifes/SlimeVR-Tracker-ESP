@@ -295,33 +295,30 @@ bool WiFiNetwork::trySavedCredentials() {
 	if (wifiState == WiFiReconnectionStatus::SavedAttempt) {
 		showConnectionAttemptFailed("saved");
 
-		// Boot scenario: retry multiple times before giving up.
-		// Must be checked before the status check below, because
-		// "SSID not found" (WL_NO_SSID_AVAIL) bypasses all retry logic.
-		if (!hadWifi && m_SavedCredRetries < MaxSavedCredRetries) {
+		// Try G mode if not yet tried in this round
+		if (!retriedOnG) {
+			retriedOnG = true;
+			wifiHandlerLogger.debug("Trying saved credentials with PHY Mode G...");
+			return tryConnecting(true);
+		}
+
+		// G mode also failed, start next round if rounds remaining
+		if (m_SavedCredRetries < MaxSavedCredRetries) {
 			m_SavedCredRetries++;
 			retriedOnG = false;
 			wifiHandlerLogger.debug(
-				"Retrying saved credentials (cycle %d/%d)...",
+				"Retrying saved credentials (round %d/%d)...",
 				m_SavedCredRetries + 1,
 				MaxSavedCredRetries + 1
 			);
 			return tryConnecting();
 		}
 
-		if (WiFi.status() != WL_DISCONNECTED) {
-			return false;
-		}
-
-		if (retriedOnG) {
-			return false;
-		}
-
-		retriedOnG = true;
-		wifiHandlerLogger.debug("Trying saved credentials with PHY Mode G...");
-		return tryConnecting(true);
+		// All rounds exhausted
+		return false;
 	}
 
+	// First entry: start round 0 with N mode
 	m_SavedCredRetries = 0;
 	retriedOnG = false;
 
@@ -334,27 +331,40 @@ bool WiFiNetwork::tryHardcodedCredentials() {
 	if (wifiState == WiFiReconnectionStatus::HardcodeAttempt) {
 		showConnectionAttemptFailed("hardcoded");
 
-		if (WiFi.status() != WL_DISCONNECTED) {
-			return false;
+		// Try G mode if not yet tried in this round
+		if (!retriedOnG) {
+			retriedOnG = true;
+			wifiHandlerLogger.debug("Trying hardcoded credentials with PHY Mode G...");
+			WiFi.persistent(false);
+			auto result = tryConnecting(true, WIFI_CREDS_SSID, WIFI_CREDS_PASSWD);
+			WiFi.persistent(true);
+			return result;
 		}
 
-		if (retriedOnG) {
-			return false;
+		// G mode also failed, start next round if rounds remaining
+		if (m_HardcodeCredRetries < MaxHardcodeCredRetries) {
+			m_HardcodeCredRetries++;
+			retriedOnG = false;
+			wifiHandlerLogger.debug(
+				"Retrying hardcoded credentials (round %d/%d)...",
+				m_HardcodeCredRetries + 1,
+				MaxHardcodeCredRetries + 1
+			);
+			WiFi.persistent(false);
+			auto result = tryConnecting(false, WIFI_CREDS_SSID, WIFI_CREDS_PASSWD);
+			WiFi.persistent(true);
+			return result;
 		}
 
-		retriedOnG = true;
-		wifiHandlerLogger.debug("Trying hardcoded credentials with PHY Mode G...");
-		// Don't need to save hardcoded credentials
-		WiFi.persistent(false);
-		auto result = tryConnecting(true, WIFI_CREDS_SSID, WIFI_CREDS_PASSWD);
-		WiFi.persistent(true);
-		return result;
+		// All rounds exhausted
+		return false;
 	}
 
+	// First entry: start round 0 with N mode
+	m_HardcodeCredRetries = 0;
 	retriedOnG = false;
 
 	wifiState = WiFiReconnectionStatus::HardcodeAttempt;
-	// Don't need to save hardcoded credentials
 	WiFi.persistent(false);
 	auto result = tryConnecting(false, WIFI_CREDS_SSID, WIFI_CREDS_PASSWD);
 	WiFi.persistent(true);

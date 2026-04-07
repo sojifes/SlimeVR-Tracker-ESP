@@ -90,7 +90,9 @@ private:
 
 	uint8_t lastFailStatus = 0;
 	uint8_t m_SavedCredRetries = 0;
-	static constexpr uint8_t MaxSavedCredRetries = 3;
+	static constexpr uint8_t MaxSavedCredRetries = 2;  // 3 rounds total (0,1,2)
+	uint8_t m_HardcodeCredRetries = 0;
+	static constexpr uint8_t MaxHardcodeCredRetries = 1;  // 2 rounds total (0,1)
 
 	SlimeVR::Logging::Logger wifiHandlerLogger{"WiFiHandler"};
 };
